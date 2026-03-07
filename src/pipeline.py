@@ -2,6 +2,7 @@
 
 import json
 import re
+from pathlib import Path
 
 import aisuite as ai
 
@@ -23,7 +24,7 @@ def generate_notes(
     response = client.chat.completions.create(
         model=model,
         messages=messages,
-        temperature=0.3,
+        temperature=0.7,
     )
 
     content = response.choices[0].message.content
@@ -113,6 +114,11 @@ def run_pipeline(
 
     print("Generating content ...")
     notes = generate_notes(client, model=model, num_notes=num_notes)
+
+    # Save drafts to JSON for debugging (overwrite each run)
+    _debug_path = Path(__file__).resolve().parent.parent / "output" / "drafts.json"
+    _debug_path.parent.mkdir(parents=True, exist_ok=True)
+    _debug_path.write_text(json.dumps(notes, ensure_ascii=False, indent=2), encoding="utf-8")
 
     print("Content generated, running review ...")
     selected = review_notes(client, notes=notes, model=model)

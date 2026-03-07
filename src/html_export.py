@@ -4,17 +4,24 @@ import html
 from pathlib import Path
 
 
+def _escaped_with_br(text: str) -> str:
+    """Escape HTML and convert newlines to <br>."""
+    if not text:
+        return ""
+    return html.escape(text).replace("\n", "<br>\n")
+
+
 def note_to_html(note: dict) -> str:
-    """Build an HTML document from a note dict (Title, Content, Tags)."""
+    """Build an HTML document from a note dict (Title, Content, Tags, Reason, Modifications)."""
     title = html.escape(note.get("Title", ""))
     tags_raw = note.get("Tags", "")
-    # Tags may be "#量化 #交易" or "#量化#交易" – show as inline tag list
     tags_display = html.escape(tags_raw)
 
     content_raw = note.get("Content", "")
-    # Preserve newlines and escape HTML
-    content_escaped = html.escape(content_raw)
-    content_html = content_escaped.replace("\n", "<br>\n")
+    content_html = _escaped_with_br(content_raw)
+
+    reason = _escaped_with_br(note.get("Reason", ""))
+    modifications = _escaped_with_br(note.get("Modifications", ""))
 
     return f"""<!DOCTYPE html>
 <html lang="zh-CN">
@@ -46,16 +53,36 @@ def note_to_html(note: dict) -> str:
     .tags span {{
       margin-right: 0.5rem;
     }}
-    .content {{
+    .content, .meta {{
       background: #fff;
       padding: 1.5rem;
       border-radius: 8px;
       box-shadow: 0 1px 3px rgba(0,0,0,0.06);
     }}
-    .content br {{
+    .content {{
+      margin-bottom: 1rem;
+    }}
+    .content br, .meta br {{
       display: block;
       content: "";
       margin-top: 0.25em;
+    }}
+    .meta {{
+      font-size: 0.875rem;
+      color: #555;
+      border-left: 3px solid #ddd;
+    }}
+    .meta h2 {{
+      font-size: 0.9rem;
+      font-weight: 600;
+      margin: 0 0 0.5rem 0;
+      color: #333;
+    }}
+    .meta p {{
+      margin: 0 0 1rem 0;
+    }}
+    .meta p:last-child {{
+      margin-bottom: 0;
     }}
   </style>
 </head>
@@ -64,6 +91,12 @@ def note_to_html(note: dict) -> str:
     <h1>{title}</h1>
     <div class="tags"><span>{tags_display}</span></div>
     <div class="content">{content_html}</div>
+    <div class="meta">
+      <h2>Reason</h2>
+      <p>{reason or "—"}</p>
+      <h2>Modifications</h2>
+      <p>{modifications or "—"}</p>
+    </div>
   </article>
 </body>
 </html>

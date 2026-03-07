@@ -136,7 +136,7 @@ Content:
 Writing Requirements: I need you to help me to create {num_notes} notes with following requirement:
 1. Writing style should be similar to the notes I shared above.
 2. Writing in Chinese.
-3. Share quant trading knowledges that target users who is interested in quant trading and has some base knowledges on xiaohongshu, provide concrete examples from your personal experiences as a quant trader.
+3. Share quant trading knowledges that target users who are interested in quant trading and has some base knowledges on xiaohongshu, provide concrete examples from your personal experiences as a quant trader.
 4. Each content length should have 300 ~ 800 words.
 5. Content should have proper emojis and spacings to ease people's reading.
 
