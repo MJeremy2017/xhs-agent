@@ -8,7 +8,7 @@ import aisuite as ai
 
 from .prompts import RUBRIC_PROMPT, SYSTEM_PROMPT, get_user_prompt
 
-# How many recently selected titles to pass to the reviewer for diversity
+# How many recently selected titles to avoid when generating new drafts
 SELECTION_HISTORY_SIZE = 5
 SELECTION_HISTORY_FILE = "output/selection_history.json"
 
@@ -17,9 +17,17 @@ def generate_notes(
     client: ai.Client,
     model: str,
     num_notes: int,
+    recent_titles: list[str] | None = None,
 ) -> list[dict]:
     """Generate N draft notes via the LLM. Returns list of dicts with Title, Content, Tags."""
     user_prompt = get_user_prompt(num_notes=num_notes)
+    if recent_titles:
+        titles_list = "\n".join(f"- {t}" for t in recent_titles)
+        user_prompt += f"""
+
+Avoid duplicating topics: The following notes were already published in recent runs. Do NOT generate notes on the same or very similar topics. Choose fresh, different themes:
+{titles_list}
+"""
     messages = [
         {"role": "system", "content": SYSTEM_PROMPT},
         {"role": "user", "content": user_prompt},
@@ -47,7 +55,7 @@ def _history_path(project_root: Path) -> Path:
 
 
 def _load_recent_titles(project_root: Path) -> list[str]:
-    """Load recently selected note titles for diversity (last N)."""
+    """Load recently selected note titles so we avoid generating duplicates (last N)."""
     path = _history_path(project_root)
     if not path.exists():
         return []
@@ -74,24 +82,13 @@ def review_notes(
     client: ai.Client,
     notes: list[dict],
     model: str,
-    recent_titles: list[str] | None = None,
 ) -> dict:
     """Select one note from drafts using the rubric. Returns dict with Title, Content, Tags, Reason, Modifications."""
-    diversity_instruction = ""
-    if recent_titles:
-        titles_list = "\n".join(f"- {t}" for t in recent_titles)
-        diversity_instruction = f"""
-DIVERSITY: The following notes were selected in recent runs:
-{titles_list}
-When two or more drafts are of comparable quality under the rubrics, prefer the one on a *different* topic or theme (e.g. avoid repeatedly choosing "回测 vs 实盘" / backtest-vs-live pitfalls). We want variety across runs.
-
-"""
-
     user_prompt = f"""
 You are given {len(notes)} draft notes for xiaohongshu, which are content related to quant trading to help entry users build systematic trading knowledge.
 Your task is to select ONLY one of the notes for the final publication based on the rubrics:
 {RUBRIC_PROMPT}
-{diversity_instruction}
+
 DRAFTS:
 {notes}
 
@@ -153,24 +150,24 @@ def run_pipeline(
     """
     Run the full pipeline: generate num_notes drafts, then select one for publication.
     Returns the single selected note (dict with Title, Content, Tags, Reason, Modifications).
-    Uses selection history to encourage diverse choices across runs.
+    Uses selection history in generation so drafts avoid duplicating recently published topics.
     """
     root = project_root or Path(__file__).resolve().parent.parent
     client = ai.Client()
 
+    recent_titles = _load_recent_titles(root)
+    if recent_titles:
+        print("Using selection history to avoid duplicate topics ...")
+
     print("Generating content ...")
-    notes = generate_notes(client, model=model, num_notes=num_notes)
+    notes = generate_notes(client, model=model, num_notes=num_notes, recent_titles=recent_titles or None)
 
     # Save drafts to JSON for debugging (overwrite each run)
     _debug_path = root / "output" / "drafts.json"
     _debug_path.parent.mkdir(parents=True, exist_ok=True)
     _debug_path.write_text(json.dumps(notes, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    recent_titles = _load_recent_titles(root)
-    if recent_titles:
-        print("Using selection history for diversity ...")
-
     print("Content generated, running review ...")
-    selected = review_notes(client, notes=notes, model=model, recent_titles=recent_titles or None)
+    selected = review_notes(client, notes=notes, model=model)
 
     return selected
