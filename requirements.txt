@@ -1,0 +1,2 @@
+aisuite[openai]>=0.1.14
+python-dotenv>=1.0.0
