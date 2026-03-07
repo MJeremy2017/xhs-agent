@@ -23,7 +23,7 @@ if (_root / ".env").exists():
     load_dotenv(_root / ".env")
 
 from src.html_export import save_note_as_html
-from src.pipeline import run_pipeline
+from src.pipeline import append_selection_to_history, run_pipeline
 
 
 def main() -> int:
@@ -65,10 +65,12 @@ def main() -> int:
         return 1
 
     try:
-        note = run_pipeline(num_notes=args.num_notes, model=args.model)
+        note = run_pipeline(num_notes=args.num_notes, model=args.model, project_root=_root)
     except Exception as e:
         print(f"Error: {e}", file=sys.stderr)
         return 1
+
+    append_selection_to_history(note.get("Title", ""), _root)
 
     # Save HTML (default path if not given)
     out_path = args.output

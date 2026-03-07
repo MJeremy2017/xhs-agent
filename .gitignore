@@ -136,6 +136,7 @@ celerybeat.pid
 
 # Pipeline output
 output/
+!output/selection_history.json
 
 # Environments
 .env
